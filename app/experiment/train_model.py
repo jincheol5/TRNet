@@ -94,6 +94,12 @@ def main(**kwargs):
         "use_mlflow":use_mlflow
     }
     model_trainer=TRAINER_REGISTRY[model_name]
+    TR_result_input={"train_TR_label":train_TR_result["label"]}
+    if model_name=="ReaCH-TGN":
+        TR_result_input.update(
+            train_TR_hop=train_TR_result["hop"],
+            train_TR_first_t=train_TR_result["first_t"]
+        )
 
     if use_mlflow:
         ### set mlflow 
@@ -110,7 +116,7 @@ def main(**kwargs):
                 train_loader=train_loader,
                 val_loader=val_loader,
                 val_sample_loader=val_sample_loader,
-                train_TR_label=train_TR_result["label"],
+                **TR_result_input,
                 **train_config
             )
 
@@ -129,7 +135,7 @@ def main(**kwargs):
             train_loader=train_loader,
             val_loader=val_loader,
             val_sample_loader=val_sample_loader,
-            train_TR_label=train_TR_result["label"],
+            **TR_result_input,
             **train_config
         )
         print(f"Training completed!")
@@ -139,18 +145,10 @@ if __name__=="__main__":
     Execute app
     """
     parser=argparse.ArgumentParser()
-    parser.add_argument("--model_name",
-        type=str,
-        choices=list(MODEL_REGISTRY),
-        default=f"TGAT"
-    )
+    parser.add_argument("--model_name",type=str,choices=list(MODEL_REGISTRY),default=f"TGAT")
     parser.add_argument("--seed",type=int,choices=[1,2,3],default=1)
     parser.add_argument("--lr",type=float,choices=[0.0001,0.0005],default=0.0001)
-    parser.add_argument("--dataset_name",
-        type=str,
-        choices=DATASET_REGISTRY,
-        default="CollegeMsg"
-    )
+    parser.add_argument("--dataset_name",type=str,choices=DATASET_REGISTRY,default="CollegeMsg")
     parser.add_argument("--use_mlflow",type=int,default=0)
     parser.add_argument("--experiment_name",type=str,default=f"TRNet")
     parser.add_argument("--save_model",type=int,default=0)

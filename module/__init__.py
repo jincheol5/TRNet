@@ -1,8 +1,11 @@
-from .mlp_module import *
-from .time_module import *
-from .attn_module import *
-from .embed_module import *
-from .mixer_module import *
+from .common.mlp_module import *
+from .common.time_module import *
+from .common.attn_module import *
+from .common.embed_module import *
+from .common.mem_module import *
+from .common.mixer_module import *
+
+from .TGAT_module import *
 from .TGN_module import *
 from .GraphMixer_module import *
 from .DyGFormer_module import *

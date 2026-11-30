@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 from graph import DyGFormer_Graph
-from module import TimeEncoder,DyGFormer_Module,MLP
+from module import MLP,TimeEncoder,DyGFormer_Module
 
 class DyGFormer(nn.Module):
     def __init__(self,
@@ -21,16 +21,18 @@ class DyGFormer(nn.Module):
         self.node_dim=node_dim
         self.edge_dim=edge_dim
         self.latent_dim=latent_dim
-        self.time_dim=time_dim
-        self.co_dim=co_dim
-        self.common_dim=common_dim
         self.embed_dim=embed_dim
+
         self.n_layer=n_layer
         self.n_head=n_head
+
+        self.co_dim=co_dim
+        self.common_dim=common_dim
         self.max_history_len=max_history_len
         self.patch_size=patch_size
 
         # time encoder
+        self.time_dim=time_dim
         self.time_encoder=TimeEncoder(time_dim=time_dim)
 
         # Neighbor Co-occurrence Encoding

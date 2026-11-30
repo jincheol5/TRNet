@@ -19,13 +19,14 @@ class CAW_N(nn.Module):
         self.node_dim=node_dim
         self.edge_dim=edge_dim
         self.latent_dim=latent_dim
-        self.time_dim=time_dim
         self.embed_dim=embed_dim
+
         self.n_head=n_head
         self.n_walk=n_walk
         self.walk_len=walk_len
 
         # time encoder
+        self.time_dim=time_dim
         self.time_encoder=TimeEncoder(time_dim=time_dim)
 
         # anonymized_vec encoder

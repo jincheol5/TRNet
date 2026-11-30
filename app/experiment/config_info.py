@@ -33,7 +33,7 @@ TGAT
 - neighbor_sampling: last
 
 TGN
-- mem_dim: 172
+- mem_dim: 172 (=node_dim)
 - msg_dim: 100
 - msg_fn: mlp
 - aggr_fn: last
@@ -61,6 +61,8 @@ TPNet
 - random_ft_dim: 128
 
 ReaCH-TGN
+- mem_dim: 172 (=node_dim)
+- msg_dim: 100
 - msg_fn: concat
 - aggr_fn: last
 - memory_updater: GRU
@@ -111,7 +113,6 @@ SPECIFIC_MODEL_CONFIG={
     "TGAT":{},
     "TGN":{
         "msg_dim":100,
-        "mem_dim":172,
         "aggr_fn":"last",
         "msg_fn":"mlp"
     },
@@ -137,7 +138,6 @@ SPECIFIC_MODEL_CONFIG={
     },
     "ReaCH-TGN":{
         "msg_dim":100,
-        "mem_dim":172,
         "aggr_fn":"last",
         "msg_fn":"mlp"
     },
@@ -157,7 +157,7 @@ MODEL_PARAM={
         "node_dim","edge_dim","time_dim",
         "latent_dim","embed_dim",
         "n_layer","n_neighbor","n_head",
-        "msg_dim","mem_dim",
+        "msg_dim",
         "aggr_fn","msg_fn"
     ),
     "CAW-N":(
@@ -188,7 +188,7 @@ MODEL_PARAM={
         "node_dim","edge_dim","time_dim",
         "latent_dim","embed_dim",
         "n_layer","n_neighbor","n_head",
-        "msg_dim","mem_dim",
+        "msg_dim",
         "aggr_fn","msg_fn"
     ),
     "TRNet":(

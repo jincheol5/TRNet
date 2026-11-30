@@ -1,16 +1,14 @@
 import pandas as pd
 import numpy as np
 import torch
-from torch.utils.data import DataLoader
+from .temporal_graph import TemporalGraph
 
-class GNN_Graph:
+class GNN_Graph(TemporalGraph):
     """
     Directed Temporal Graph
     """
     def __init__(self,graph_df:pd.DataFrame):
-        # set graph info
-        self.n_node=int(max(graph_df["u"].max(),graph_df["i"].max()))
-        self.n_event=len(graph_df)
+        super().__init__(graph_df=graph_df)
 
         # set node, edge feature
         self.set_node_ft()
@@ -23,83 +21,13 @@ class GNN_Graph:
         self.node_ft=self.node_ft.to(device)
         self.edge_ft=self.edge_ft.to(device)
 
-    def set_node_ft(self,
-            node_ft:np.ndarray=None,
-            node_dim:int=172
-        ):
-        """
-        Input:
-            node_ft_np: 
-                np.ndarray of shape (n_node+1, node_dim) 또는 None.
-                0번째 행은 padding node feature (zero vector).
-            node_dim: int
+    def set_node_ft(self,node_dim:int=172):
+        self.node_dim=node_dim
+        self.node_ft=torch.zeros((self.n_node+1,node_dim),dtype=torch.float32)
 
-        """
-        if node_ft is None:
-            self.node_dim=node_dim
-            self.node_ft=torch.zeros((self.n_node+1,node_dim),dtype=torch.float32)
-        else:
-            self.node_ft=torch.as_tensor(node_ft,dtype=torch.float32)
-
-    def set_edge_ft(self,
-            edge_ft:np.ndarray=None,
-            edge_dim:int=172
-        ):
-        """
-        Input:
-            edge_ft_np: 
-                np.ndarray of shape (n_edge+1, edge_dim)
-                0번째 행은 padding edge의 feature(보통 zero vector).
-                None이면 one feature 생성.
-            edge_dim: int
-        """
-        if edge_ft is None:
-            self.edge_dim=edge_dim
-            self.edge_ft=torch.zeros((self.n_event+1,edge_dim),dtype=torch.float32)
-        else:
-            self.edge_ft=torch.as_tensor(edge_ft,dtype=torch.float32)
-
-    def set_in_adj(self):
-        # set/initialize incoming adj for GNN
-        self.in_adj=[[] for _ in range(self.n_node+1)]
-        self.in_adj_t=[[] for _ in range(self.n_node+1)]
-        self.in_adj_edge=[[] for _ in range(self.n_node+1)]
-
-    def update_in_adj(self,
-            src:torch.Tensor,
-            dst:torch.Tensor,
-            event_t:torch.Tensor,
-            edge:torch.Tensor
-        ):
-        src_list=src.cpu().tolist()
-        dst_list=dst.cpu().tolist()
-        event_t_list=event_t.cpu().tolist()
-        edge_list=edge.cpu().tolist()
-        for src,dst,t,edge_id in zip(src_list,dst_list,event_t_list,edge_list):
-            self.in_adj[dst].append(src)
-            self.in_adj_edge[dst].append(edge_id)
-            self.in_adj_t[dst].append(t)
-
-    def set_in_adj_for_evaluate(self,
-            train_loader:DataLoader,
-            val_loader:DataLoader
-        ):
-        ### set train_loader eventstream
-        for src,dst,event_t,edge in train_loader:
-            self.update_in_adj(
-                src=src,
-                dst=dst,
-                event_t=event_t,
-                edge=edge
-            )
-        ### set val_loader eventstream
-        for src,dst,event_t,edge in val_loader:
-            self.update_in_adj(
-                src=src,
-                dst=dst,
-                event_t=event_t,
-                edge=edge
-            )
+    def set_edge_ft(self,edge_dim:int=172):
+        self.edge_dim=edge_dim
+        self.edge_ft=torch.zeros((self.n_event+1,edge_dim),dtype=torch.float32)
 
     def get_temporal_neighbor(self,
             tar:torch.Tensor,

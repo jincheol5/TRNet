@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from .mlp_module import MLP
+from .common.mlp_module import MLP
 
 class Info(nn.Module):
     def __init__(self,

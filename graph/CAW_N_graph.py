@@ -1,5 +1,4 @@
 import pandas as pd
-import numpy as np
 import torch
 from .GNN_graph import GNN_Graph
 

@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 from graph import GNN_Graph
-from module import TimeEncoder,MLP,GraphMixer_MLPMixerBlock,GraphMixer_Module
+from module import MLP,TimeEncoder,GraphMixer_MLPMixerBlock,GraphMixer_Module
 
 class GraphMixer(nn.Module):
     def __init__(self,
@@ -15,12 +15,13 @@ class GraphMixer(nn.Module):
         super().__init__()
         self.node_dim=node_dim
         self.edge_dim=edge_dim
-        self.time_dim=time_dim
         self.latent_dim=latent_dim
         self.embed_dim=embed_dim
+
         self.n_last_event=n_last_event
 
         # time encoder
+        self.time_dim=time_dim
         self.time_encoder=TimeEncoder(
             time_dim=time_dim,
             parameter_requires_grad=False

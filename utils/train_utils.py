@@ -150,7 +150,7 @@ class TrainUtils:
             **kwargs
         ):
         match model_name:
-            case "TGAT"|"TGN"|"GraphMixer"|"TPNet"|"TRNet":
+            case "TGAT"|"TGN"|"GraphMixer"|"TPNet"|"ReaCH-TGN"|"TRNet":
                 graph=GNN_Graph(graph_df=graph_df)
             case "CAW-N":
                 graph=CAW_N_Graph(

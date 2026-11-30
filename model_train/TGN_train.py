@@ -49,13 +49,10 @@ class TGN_Trainer:
         """
         Train model
         """
-        best_metrics=None
         for epoch in tqdm(range(kwargs["epoch"]),desc=f"Model Training..."):
-            ### Epoch마다 in_adj 초기화
-            model.graph.set_in_adj()
-
-            ### Epoch마다 memory state 초기화
-            model.memory.init_memory()
+            train_loss_list=[] # epoch별 train loss 기록
+            model.graph.set_in_adj() # in_adj 초기화
+            model.memory.init_memory() # memory 초기화
 
             ### Epoch마다 train_sample_loader 생성
             train_sample_loader=TrainUtils.get_TR_sample_loader(
@@ -65,9 +62,6 @@ class TGN_Trainer:
                 candidates=kwargs["train_candidates"],
                 TR_label=train_TR_label
             )
-
-            # epoch별 train loss 기록
-            epoch_train_loss_list=[]
 
             model.train()
             for batch_event,batch_sample in tqdm(
@@ -89,24 +83,11 @@ class TGN_Trainer:
                 )
 
                 ### Update model memory for Eventstream
-                aggr_result=model.memory_updater.get_aggregated_msg(
+                model.update_memory(
                     src=event_src,
                     dst=event_dst,
                     edge=event_edge,
-                    event_t=event_t,
-                    mem_vec=model.memory.mem_vec,
-                    mem_t=model.memory.mem_t
-                )
-                updated_result=model.memory_updater.update_memory(
-                    node=aggr_result["aggr_node"],
-                    msg=aggr_result["aggr_msg"],
-                    msg_t=aggr_result["aggr_event_t"],
-                    mem_vec=model.memory.mem_vec
-                )
-                model.memory.update_memory_state(
-                    node=updated_result["node"],
-                    mem_vec=updated_result["mem_vec"],
-                    mem_t=updated_result["mem_t"]
+                    event_t=event_t
                 )
 
                 ### TR Sample
@@ -129,7 +110,7 @@ class TGN_Trainer:
                 ### Loss
                 criterion=nn.BCEWithLogitsLoss()
                 loss=criterion(pred_logit,label)
-                epoch_train_loss_list.append(loss.item())
+                train_loss_list.append(loss.item())
 
                 ### Backward
                 optimizer.zero_grad()
@@ -160,7 +141,7 @@ class TGN_Trainer:
             """
             if kwargs["use_mlflow"]:
                 # epoch train loss 평균 계산 
-                train_loss=np.mean(epoch_train_loss_list)
+                train_loss=np.mean(train_loss_list)
                 mlflow.log_metrics({
                     "train_loss":train_loss,
                     "val_loss":val_result["loss"],
@@ -173,21 +154,7 @@ class TGN_Trainer:
             Check Early Stop
             """
             val_loss=val_result["loss"]
-
-            # check best_metrics
-            if np.isfinite(val_loss) and (
-                    best_metrics is None or val_loss<best_metrics["best_val_loss"]
-                ):
-                best_metrics={
-                    "best_epoch":epoch+1,
-                    "best_val_loss":val_loss,
-                    "best_val_acc":val_acc,
-                    "best_val_ap":val_ap,
-                    "best_val_auc":val_auc
-                }
             print(f"{epoch+1} epoch Validate Loss: {val_loss}")
-
-            # check early_stop
             if kwargs["early_stop"]:
                 pre_model=early_stop(
                     val_loss=val_loss,
@@ -201,11 +168,6 @@ class TGN_Trainer:
         # early_stop이 max_epoch 내에 안 끝난 경우 최적 모델 가중치 설정
         if kwargs["early_stop"] and early_stop.best_state is not None:
             model.load_state_dict(early_stop.best_state)
-
-        # mlflow로 기록하는 경우 best_epoch (min_val_loss)에서의 metric 기록 저장
-        if kwargs["use_mlflow"]:
-            if best_metrics is not None:
-                mlflow.log_metrics(best_metrics,step=best_metrics["best_epoch"])
 
         return model
 
@@ -255,24 +217,11 @@ class TGN_Trainer:
                 )
 
                 ### Update model memory for Eventstream
-                aggr_result=model.memory_updater.get_aggregated_msg(
+                model.update_memory(
                     src=event_src,
                     dst=event_dst,
                     edge=event_edge,
-                    event_t=event_t,
-                    mem_vec=model.memory.mem_vec,
-                    mem_t=model.memory.mem_t
-                )
-                updated_result=model.memory_updater.update_memory(
-                    node=aggr_result["aggr_node"],
-                    msg=aggr_result["aggr_msg"],
-                    msg_t=aggr_result["aggr_event_t"],
-                    mem_vec=model.memory.mem_vec
-                )
-                model.memory.update_memory_state(
-                    node=updated_result["node"],
-                    mem_vec=updated_result["mem_vec"],
-                    mem_t=updated_result["mem_t"]
+                    event_t=event_t
                 )
 
                 ### TR Sample
@@ -355,24 +304,11 @@ class TGN_Trainer:
                 )
 
                 ### Update model memory for Eventstream
-                aggr_result=model.memory_updater.get_aggregated_msg(
+                model.update_memory(
                     src=event_src,
                     dst=event_dst,
                     edge=event_edge,
-                    event_t=event_t,
-                    mem_vec=model.memory.mem_vec,
-                    mem_t=model.memory.mem_t
-                )
-                updated_result=model.memory_updater.update_memory(
-                    node=aggr_result["aggr_node"],
-                    msg=aggr_result["aggr_msg"],
-                    msg_t=aggr_result["aggr_event_t"],
-                    mem_vec=model.memory.mem_vec
-                )
-                model.memory.update_memory_state(
-                    node=updated_result["node"],
-                    mem_vec=updated_result["mem_vec"],
-                    mem_t=updated_result["mem_t"]
+                    event_t=event_t
                 )
 
                 ### TR Sample
