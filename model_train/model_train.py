@@ -49,9 +49,10 @@ class Model_Trainer:
         """
         Train model
         """
+        criterion=nn.BCEWithLogitsLoss()
         for epoch in tqdm(range(kwargs["epoch"]),desc=f"Model Training..."):
-            ### Epoch마다 in_adj 초기화
-            model.graph.set_in_adj()
+            train_loss_list=[] # epoch별 train loss 기록
+            model.graph.set_in_adj() # in_adj 초기화
 
             ### Epoch마다 train_sample_loader 생성
             train_sample_loader=TrainUtils.get_TR_sample_loader(
@@ -61,9 +62,6 @@ class Model_Trainer:
                 candidates=kwargs["train_candidates"],
                 TR_label=train_TR_label
             )
-
-            # epoch별 train loss 기록
-            epoch_train_loss_list=[]
 
             model.train()
             for batch_event,batch_sample in tqdm(
@@ -102,9 +100,8 @@ class Model_Trainer:
                 ) # [B,]
 
                 ### Loss
-                criterion=nn.BCEWithLogitsLoss()
                 loss=criterion(pred_logit,label)
-                epoch_train_loss_list.append(loss.item())
+                train_loss_list.append(loss.item())
 
                 ### Backward
                 optimizer.zero_grad()
@@ -132,7 +129,7 @@ class Model_Trainer:
             """
             if kwargs["use_mlflow"]:
                 # epoch train loss 평균 계산 
-                train_loss=np.mean(epoch_train_loss_list)
+                train_loss=np.mean(train_loss_list)
                 mlflow.log_metrics({
                     "train_loss":train_loss,
                     "val_loss":val_result["loss"],

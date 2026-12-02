@@ -49,6 +49,7 @@ class TGN_Trainer:
         """
         Train model
         """
+        criterion=nn.BCEWithLogitsLoss()
         for epoch in tqdm(range(kwargs["epoch"]),desc=f"Model Training..."):
             train_loss_list=[] # epoch별 train loss 기록
             model.graph.set_in_adj() # in_adj 초기화
@@ -108,7 +109,6 @@ class TGN_Trainer:
                 ) # [B,]
 
                 ### Loss
-                criterion=nn.BCEWithLogitsLoss()
                 loss=criterion(pred_logit,label)
                 train_loss_list.append(loss.item())
 
