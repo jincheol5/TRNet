@@ -28,6 +28,10 @@ class CTAN(nn.Module):
         self.time_dim=time_dim
         self.time_encoder=TimeEncoder(time_dim=time_dim)
 
+        
+
+
+
         # decoder
         self.decoder=MLP(
             input_dim=2*embed_dim,
