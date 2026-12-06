@@ -19,15 +19,16 @@ class CTAN_Graph(GNN_Graph):
             n_layer: int
         Return:
             node: [n_node,]
-            neighbor_ft: [n_node,n_neighbor,node_dim]
-            neighbor_edge_ft: [n_node,n_neighbor,edge_dim]
+            neighbor: [n_node,n_neighbor]
+            neighbor_edge: [n_node,n_neighbor]
             neighbor_t: [n_node,n_neighbor]
             neighbor_mask: [n_node,n_neighbor]
         """
-        neighbor_ft_list=[]
-        neighbor_edge_ft_list=[]
+        neighbor_list=[]
+        neighbor_edge_list=[]
         neighbor_t_list=[]
         neighbor_mask_list=[]
+
         tar=tar.unique(sorted=True)
         seen_node_set=set(tar.tolist())
         node=tar
@@ -45,11 +46,11 @@ class CTAN_Graph(GNN_Graph):
             neighbor_t=temporal_neighbor["neighbor_t"] # [n_tar,n_neighbor]
             neighbor_mask=temporal_neighbor["neighbor_mask"] # [n_tar,n_neighbor]
 
-            neighbor_ft_list.append(self.node_ft[neighbor])
-            neighbor_edge_ft_list.append(self.edge_ft[neighbor_edge])
+            neighbor_list.append(neighbor)
+            neighbor_edge_list.append(neighbor_edge)
             neighbor_t_list.append(neighbor_t)
             neighbor_mask_list.append(neighbor_mask)
-
+            
             # set next query_tar
             neighbor=neighbor[neighbor_mask] # masking 후 flatten
             query_tar=set(neighbor.tolist())-seen_node_set
@@ -65,15 +66,15 @@ class CTAN_Graph(GNN_Graph):
         n_queried=sum(mask.size(0) for mask in neighbor_mask_list)
         n_leaf=node.numel()-n_queried
         leaf_shape=(n_leaf,n_neighbor)
-        neighbor_ft_list.append(self.node_ft.new_zeros((*leaf_shape,self.node_dim)))
-        neighbor_edge_ft_list.append(self.edge_ft.new_zeros((*leaf_shape,self.edge_dim)))
+        neighbor_list.append(tar.new_zeros(leaf_shape,dtype=torch.long))
+        neighbor_edge_list.append(tar.new_zeros(leaf_shape,dtype=torch.long))
         neighbor_t_list.append(tar.new_zeros(leaf_shape,dtype=torch.long))
         neighbor_mask_list.append(tar.new_zeros(leaf_shape,dtype=torch.bool))
 
         return {
             "node":node,
-            "neighbor_ft":torch.cat(neighbor_ft_list,dim=0),
-            "neighbor_edge_ft":torch.cat(neighbor_edge_ft_list,dim=0),
+            "neighbor":torch.cat(neighbor_list,dim=0),
+            "neighbor_edge":torch.cat(neighbor_edge_list,dim=0),
             "neighbor_t":torch.cat(neighbor_t_list,dim=0),
             "neighbor_mask":torch.cat(neighbor_mask_list,dim=0)
         }

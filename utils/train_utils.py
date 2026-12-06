@@ -5,7 +5,7 @@ import numpy as np
 import torch
 from typing import Literal
 from torch.utils.data import Dataset,DataLoader
-from graph import GNN_Graph,CAW_N_Graph
+from graph import GNN_Graph,CAW_N_Graph,CTAN_Graph
 from .sampling_utils import Sampler
 
 class TemporalGraphDataset(Dataset):
@@ -143,8 +143,8 @@ class TrainUtils:
     def set_model_graph(
             model_name:Literal[
                 "TGAT","TGN","CAW-N",
-                "GraphMixer","DyGFormer","TPNet",
-                "ReaCH-TGN","TRNet"
+                "GraphMixer","DyGFormer","CTAN",
+                "TPNet","ReaCH-TGN","TRNet"
             ],
             graph_df:pd.DataFrame,
             **kwargs
@@ -160,4 +160,6 @@ class TrainUtils:
                 )
             case "DyGFormer":
                 pass
+            case "CTAN":
+                graph=CTAN_Graph(graph_df=graph_df)
         return graph

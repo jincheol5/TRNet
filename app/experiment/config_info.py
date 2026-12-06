@@ -1,10 +1,11 @@
 from model import (
     TGAT,TGN,CAW_N,
-    GraphMixer,DyGFormer,TPNet,
-    ReaCH_TGN,TRNet
+    GraphMixer,DyGFormer,CTAN,
+    TPNet,ReaCH_TGN,TRNet
 )
 from model_train import (
-    Model_Trainer,TGN_Trainer,TPNet_Trainer,
+    Model_Trainer,TGN_Trainer,
+    CTAN_Trainer,TPNet_Trainer,
     ReaCH_TGN_Trainer,TRNet_Trainer
 )
 
@@ -53,6 +54,10 @@ DyGFormer
 - co_dim: 50
 - common_dim: 50
 
+CTAN
+- gamma
+- epsilon
+
 TPNet
 - walk_len: 3
 - time_decay_coef: 0.0000001 (1e^-7)
@@ -84,6 +89,7 @@ MODEL_REGISTRY={
     "CAW-N":CAW_N,
     "GraphMixer":GraphMixer,
     "DyGFormer":DyGFormer,
+    "CTAN":CTAN,
     "TPNet":TPNet,
     "ReaCH-TGN":ReaCH_TGN,
     "TRNet":TRNet
@@ -95,6 +101,7 @@ TRAINER_REGISTRY={
     "CAW-N":Model_Trainer,
     "GraphMixer":Model_Trainer,
     "DyGFormer":Model_Trainer,
+    "CTAN":CTAN_Trainer,
     "TPNet":TPNet_Trainer,
     "ReaCH-TGN":ReaCH_TGN_Trainer,
     "TRNet":TRNet_Trainer
@@ -129,6 +136,7 @@ SPECIFIC_MODEL_CONFIG={
         "max_history_len":64,
         "patch_size":2
     },
+    "CTAN":{},
     "TPNet":{
         "random_ft_dim":128,
         "walk_len":3,
@@ -177,6 +185,10 @@ MODEL_PARAM={
         "n_layer","n_head",
         "co_dim","common_dim",
         "max_history_len","patch_size"
+    ),
+    "CTAN":(
+        "node_dim","edge_dim","time_dim","latent_dim",
+        "n_layer","n_neighbor","n_head"
     ),
     "TPNet":(
         "node_dim","edge_dim","time_dim",
