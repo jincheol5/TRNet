@@ -46,6 +46,12 @@ class MLFlowUtils:
         mlflow.set_experiment(experiment_name=experiment_name)
 
     @staticmethod
+    def set_db():
+        tracking_path=os.path.join(BASE_PATH,"tracking")
+        tracking_db_path=f"sqlite:///{tracking_path}/experiments.db"
+        mlflow.set_tracking_uri(tracking_db_path)
+
+    @staticmethod
     def search_run_ids(
             experiment_name:str,
             model_name:str,
