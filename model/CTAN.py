@@ -178,14 +178,17 @@ class CTAN(nn.Module):
         event_nodes=torch.cat((event_src,event_dst))
         active_nodes,inverse=event_nodes.unique(return_inverse=True)
 
+        # MPS에서는 노드별 최신 시각 계산만 CPU에서 수행하고, 결과를 원래 디바이스로 돌려보냅니다.
         event_times=torch.cat((event_t,event_t))
-        latest_times=event_t.new_empty(active_nodes.shape)
-        latest_times.scatter_reduce_(0,inverse,event_times,reduce="amax",include_self=False)
+        if event_times.device.type=="mps": # MPS scatter_reduce does not support int64 timestamps.
+            event_times=event_times.cpu()
+        latest_times=event_times.new_empty(active_nodes.shape)
+        latest_times.scatter_reduce_(0,inverse.to(event_times.device),event_times,reduce="amax",include_self=False)
 
         sorted_node,original_rows=propagated_node.sort()
         active_rows=original_rows[torch.searchsorted(sorted_node,active_nodes)]
         self.memory.mem_vec[active_nodes]=final_state[active_rows]
-        self.memory.mem_t[active_nodes]=latest_times
+        self.memory.mem_t[active_nodes]=latest_times.to(event_t.device)
 
     def forward(self,
             sample_src_state:torch.Tensor,
