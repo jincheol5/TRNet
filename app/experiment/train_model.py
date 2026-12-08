@@ -116,7 +116,12 @@ def main(**kwargs):
         try:
             ### log hyperparameters
             dataset_config={"dataset_name":dataset_name}
-            mlflow.log_params(dataset_config|model_config|train_config)
+            logged_train_config={
+                key:value
+                for key,value in train_config.items()
+                if key!="train_candidates"
+            } # train_candidates는 기록에서 제거.
+            mlflow.log_params(dataset_config|model_config|logged_train_config)
 
             ### train model
             model=model_trainer.train(
