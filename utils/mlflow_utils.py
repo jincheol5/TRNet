@@ -2,105 +2,185 @@ import os
 import mlflow
 import torch.nn as nn
 from pathlib import Path
+from mlflow import MlflowClient
+from mlflow.exceptions import MlflowException
 
-BASE_PATH=os.path.join("..","data","TRNet") # 상대 경로
+BASE_PATH=os.path.join("..","data","TRNet") 
 os.makedirs(BASE_PATH,exist_ok=True)
-class MLFlowUtils:
-    """
-    1. Tracking Store & Artifact Store 설정
-    2. Experiment 생성 or 선택
-    3. Run 생성
-    4. 파라미터 기록
-    5. 학습 및 Metric 기록
-    6. 모델 저장
-    7. Run 종료
-    """
-    @staticmethod
-    def setup(experiment_name:str):
-        ### Tracking DB 경로 설정
-        # sqlite:/// -> 상대 경로, sqlite://// -> 절대 경로 
-        tracking_path=os.path.join(BASE_PATH,"tracking")
-        os.makedirs(tracking_path,exist_ok=True)
-        tracking_db_path=f"sqlite:///{tracking_path}/experiments.db" 
-        mlflow.set_tracking_uri(tracking_db_path)
 
-        ### Artifact 저장 경로
-        # Artifact 저장 경로는 Experiment를 생성할 때 설정.
-        # MLflow에서는 Tracking Store와 Artifact Store가 분리되어 있지만,
-        # 어느 Artifact Store를 사용할지는 Tracking Store에 저장된 Experiment 정보가 결정함
-        # Artifact 저장 경로는 Experiment의 메타데이터로서 Tracking Store에 기록됨
-        # Tracking Store에는 Artifact 저장 경로 정보가 저장되고, Artifact Store에는 실제 모델 가중치 파일이 저장됨
-        artifact_path=os.path.join(BASE_PATH,"artifact")
-        os.makedirs(artifact_path,exist_ok=True)
+TRACKING_PATH=os.path.join(BASE_PATH,"tracking")
+os.makedirs(TRACKING_PATH,exist_ok=True)
 
-        ### Experiment 조회 및 없을 시 생성
-        # mlflow.set_tracking_uri()로 지정한 Tracking Store에서 Experiment를 조회
-        experiment=mlflow.get_experiment_by_name(experiment_name)
+ARTIFACT_PATH=os.path.join(BASE_PATH,"artifact")
+os.makedirs(ARTIFACT_PATH,exist_ok=True)
+
+class MLFlowManager:
+    def __init__(self):
+        self.client=None
+        self.experiment_id=None
+        self.run_id=None
+        self.set_tracking_store()
+
+    def set_tracking_store(self):
+        tracking_db_path=f"sqlite:///{TRACKING_PATH}/experiments.db" 
+        self.client=MlflowClient(tracking_uri=tracking_db_path)
+        mlflow.set_tracking_uri(self.client.tracking_uri) # 전역 Tracking URI 설정
+
+    def set_experiment(self,experiment_name:str):
+        experiment=self.client.get_experiment_by_name(experiment_name) # experiment 객체
         if experiment is None:
-            mlflow.create_experiment(
+            self.experiment_id=self.client.create_experiment(
                 name=experiment_name,
-                artifact_location=Path(artifact_path).resolve().as_uri() # Artifact 저장 경로 설정
+                artifact_location=ARTIFACT_PATH
             )
+        else:
+            self.experiment_id=experiment.experiment_id
+        mlflow.set_experiment(experiment_id=self.experiment_id) # 전역 experiment 활성화
+        return self.experiment_id
 
-        ### Experiment 설정
-        mlflow.set_experiment(experiment_name=experiment_name)
+    def search_experiment_id(self,experiment_name:str):
+        experiment=self.client.get_experiment_by_name(experiment_name) # experiment 객체
+        if experiment is None:
+            return None
+        return experiment.experiment_id
 
-    @staticmethod
-    def set_db():
-        tracking_path=os.path.join(BASE_PATH,"tracking")
-        tracking_db_path=f"sqlite:///{tracking_path}/experiments.db"
-        mlflow.set_tracking_uri(tracking_db_path)
+    def delete_experiment(self,experiment_id:str|None=None):
+        if experiment_id is None:
+            try:
+                self.client.delete_experiment(experiment_id=self.experiment_id)
+                print(f"current experiment_id: {self.experiment_id} is soft-deleted!")
+            except MlflowException as e:
+                print(f"delete current experiment_id is failed!")
+                print(e)
+        else:
+            try:
+                self.client.delete_experiment(experiment_id=experiment_id)
+                print(f"experiment_id: {experiment_id} is soft-deleted!")
+            except MlflowException as e:
+                print(f"delete experiment_id is failed!")
+                print(e)
 
-    @staticmethod
-    def search_run_ids(
-            experiment_name:str,
+    def set_run(self,
             model_name:str,
-            dataset_name:str,
             seed:int,
             lr:float
         ):
-        """
-        최신 Run ID부터 정렬된 상태로 반환
-        start_time DESC -> 최신 run부터 내림차순 정렬
-        """
-        runs=mlflow.search_runs(
-            experiment_names=[experiment_name],
+        runs=self.client.search_runs(
+            experiment_ids=[self.experiment_id],
             filter_string=(
                 f"params.model_name = '{model_name}' AND "
-                f"params.dataset_name = '{dataset_name}' AND "
                 f"params.seed = '{seed}' AND "
                 f"params.lr = '{lr}'"
             ),
-            order_by=["start_time DESC"],
-            output_format="pandas"
-        ) # runs -> pd.DataFrame
-        return runs["run_id"].tolist()
+            order_by=["start_time DESC"] # 맨 앞 부터 start_time이 최신인 순서로 정렬
+        ) # PagedList[mlflow.entities.Run], 없으면 빈 PagedList 반환.
 
-    @staticmethod
-    def save_model(
+        if not runs:
+            run_name=f"{model_name}_S{seed}_LR{lr}"
+            run=self.client.create_run(
+                experiment_id=self.experiment_id,
+                run_name=run_name
+            )
+            self.client.log_param(self.run_id,"model_name",model_name)
+            self.client.log_param(self.run_id,"seed",seed)
+            self.client.log_param(self.run_id,"lr",lr)
+            self.run_id=run.info.run_id
+        else:
+            run=runs[0]
+            self.run_id=run.info.run_id
+
+        # 현재 스레드의 활성 Run으로 설정
+        active_run=mlflow.active_run()
+        if active_run:
+            self.terminate_run()
+        else:
+            mlflow.start_run(run_id=self.run_id)
+
+    def search_run_ids(self,
+            model_name:str,
+            seed:int,
+            lr:float
+        ):
+        runs=self.client.search_runs(
+            experiment_ids=[self.experiment_id],
+            filter_string=(
+                f"params.model_name = '{model_name}' AND "
+                f"params.seed = '{seed}' AND "
+                f"params.lr = '{lr}'"
+            ),
+            order_by=["start_time DESC"] # 맨 앞 부터 start_time이 최신인 순서로 정렬
+        ) # PagedList[mlflow.entities.Run], 없으면 빈 PagedList 반환.
+        if not runs:
+            return None
+        return [run.info.run_id for run in runs]
+
+    def terminate_run(self):
+        # 현재 활성화된 Run 종료
+        try:
+            mlflow.end_run()
+            print(f"current run is terminated!")
+        except MlflowException as e:
+            print(e)
+
+    def delete_run(self,run_id:str|None=None):
+        if run_id is None:
+            try:
+                self.client.delete_run(self.run_id)
+                print(f"current run_id: {self.run_id} is soft-deleted!")
+            except MlflowException as e:
+                print(f"delete current run_id is failed!")
+                print(e)
+        else:
+            try:
+                self.client.delete_run(run_id)
+                print(f"run_id: {run_id} is soft-deleted!")
+            except MlflowException as e:
+                print(f"delete run_id is failed!")
+                print(e)
+
+    def save_model(self,
             model:nn.Module,
             artifact_name:str
         ):
-        model_info=mlflow.pytorch.log_model(
-            pytorch_model=model,
-            name=artifact_name,
-            serialization_format="pickle"
-        )
-        print(f"Complete to save model!")
-        print(f"Artifact Name: {artifact_name}")
-        print(f"Run ID: {model_info.run_id}")
-        print(f"Model ID: {model_info.model_id}")
-        print(f"Model URI: {model_info.model_uri}",end="\n\n")
+        active_run=mlflow.active_run()
+        if active_run is not None:
+            model_info=mlflow.pytorch.log_model(
+                pytorch_model=model,
+                name=artifact_name,
+                serialization_format="pickle"
+            )
+            print(f"Complete to save model!")
+            print(f"Artifact Name: {artifact_name}")
+            print(f"Model ID: {model_info.model_id}")
+        else:
+            print(f"there are no active run!")
 
-    @staticmethod
-    def load_model(
+    def search_model_ids(self,
             run_id:str,
             artifact_name:str
         ):
         """
-        load model using run_id & artifact_name
+        해당 run의 artifact_name을 가지는 모든 model_ids 반환
         """
-        model=mlflow.pytorch.load_model(
-            model_uri=f"runs:/{run_id}/{artifact_name}"
-        )
+        models=self.client.search_logged_models(
+            experiment_ids=[self.experiment_id],
+            filter_string=(
+                f"source_run_id = '{run_id}' AND "
+                f"name = '{artifact_name}'"
+            ),
+            order_by=[
+                {"field_name":"creation_time","ascending":False}
+            ],
+        ) 
+
+        if not models:
+            return None
+        return [model.model_id for model in models]
+
+    def load_model(self,model_id:str):
+        model=mlflow.pytorch.load_model(model_uri=f"models:/{model_id}")
         return model
+
+
+
+
