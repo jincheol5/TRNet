@@ -1,7 +1,6 @@
 import os
 import mlflow
 import torch.nn as nn
-from pathlib import Path
 from mlflow import MlflowClient
 from mlflow.exceptions import MlflowException
 
@@ -62,6 +61,7 @@ class MLFlowManager:
 
     def set_run(self,
             model_name:str,
+            dataset_name:str,
             seed:int,
             lr:float
         ):
@@ -69,6 +69,7 @@ class MLFlowManager:
             experiment_ids=[self.experiment_id],
             filter_string=(
                 f"params.model_name = '{model_name}' AND "
+                f"params.dataset_name = '{dataset_name}' AND "
                 f"params.seed = '{seed}' AND "
                 f"params.lr = '{lr}'"
             ),
@@ -76,15 +77,16 @@ class MLFlowManager:
         ) # PagedList[mlflow.entities.Run], 없으면 빈 PagedList 반환.
 
         if not runs:
-            run_name=f"{model_name}_S{seed}_LR{lr}"
+            run_name=f"{model_name}_{dataset_name}_S{seed}_LR{lr}"
             run=self.client.create_run(
                 experiment_id=self.experiment_id,
                 run_name=run_name
             )
+            self.run_id=run.info.run_id
             self.client.log_param(self.run_id,"model_name",model_name)
+            self.client.log_param(self.run_id,"dataset_name",dataset_name)
             self.client.log_param(self.run_id,"seed",seed)
             self.client.log_param(self.run_id,"lr",lr)
-            self.run_id=run.info.run_id
         else:
             run=runs[0]
             self.run_id=run.info.run_id
@@ -93,11 +95,11 @@ class MLFlowManager:
         active_run=mlflow.active_run()
         if active_run:
             self.terminate_run()
-        else:
-            mlflow.start_run(run_id=self.run_id)
+        mlflow.start_run(run_id=self.run_id)
 
     def search_run_ids(self,
             model_name:str,
+            dataset_name:str,
             seed:int,
             lr:float
         ):
@@ -105,6 +107,7 @@ class MLFlowManager:
             experiment_ids=[self.experiment_id],
             filter_string=(
                 f"params.model_name = '{model_name}' AND "
+                f"params.dataset_name = '{dataset_name}' AND "
                 f"params.seed = '{seed}' AND "
                 f"params.lr = '{lr}'"
             ),
@@ -114,10 +117,13 @@ class MLFlowManager:
             return None
         return [run.info.run_id for run in runs]
 
-    def terminate_run(self):
+    def terminate_run(self,status:str|None=None):
         # 현재 활성화된 Run 종료
         try:
-            mlflow.end_run()
+            if status is None:
+                mlflow.end_run()
+            else:
+                mlflow.end_run(status=status)
             print(f"current run is terminated!")
         except MlflowException as e:
             print(e)

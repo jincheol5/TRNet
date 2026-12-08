@@ -101,12 +101,20 @@ def main(**kwargs):
             train_TR_first_t=train_TR_result["first_t"]
         )
 
+    ### set mlflow 
     if use_mlflow:
-        ### set mlflow 
-        MLFlowUtils.setup(experiment_name=experiment_name)
-        run_name=f"{model_name}_{dataset_name}_B{batch_size}_S{seed}_LR{lr}"
-        with mlflow.start_run(run_name=run_name) as run:
-            # log hyperparameters
+        mlflow_manager=MLFlowManager()
+        mlflow_manager.set_experiment(experiment_name=experiment_name)
+        mlflow_manager.set_run(
+            model_name=model_name,
+            dataset_name=dataset_name,
+            seed=seed,
+            lr=lr
+        )
+
+        status="FAILED"
+        try:
+            ### log hyperparameters
             dataset_config={"dataset_name":dataset_name}
             mlflow.log_params(dataset_config|model_config|train_config)
 
@@ -122,12 +130,16 @@ def main(**kwargs):
 
             ### save model
             if save_model:
-                MLFlowUtils.save_model(model=model,artifact_name=model_name)
+                mlflow_manager.save_model(
+                    model=model,
+                    artifact_name=model_name
+                )
+            status="FINISHED"
+        finally: # terminate run, 예외가 발생해도 run 종료
+            mlflow_manager.terminate_run(status=status)
 
-            # mlflow run_id
-            run_id=run.info.run_id
-        print(f"Training completed: {run_name}")
-        print(f"Run ID: {run_id}")
+        print(f"Training completed!")
+        print(f"Run ID: {mlflow_manager.run_id}")
     else:
         ### train model
         model=model_trainer.train(
@@ -146,9 +158,9 @@ if __name__=="__main__":
     """
     parser=argparse.ArgumentParser()
     parser.add_argument("--model_name",type=str,choices=list(MODEL_REGISTRY),default=f"TGAT")
+    parser.add_argument("--dataset_name",type=str,choices=DATASET_REGISTRY,default="CollegeMsg")
     parser.add_argument("--seed",type=int,choices=[1,2,3],default=1)
     parser.add_argument("--lr",type=float,choices=[0.0001,0.0005],default=0.0001)
-    parser.add_argument("--dataset_name",type=str,choices=DATASET_REGISTRY,default="CollegeMsg")
     parser.add_argument("--use_mlflow",type=int,default=0)
     parser.add_argument("--experiment_name",type=str,default=f"TRNet")
     parser.add_argument("--save_model",type=int,default=0)

@@ -50,6 +50,9 @@ class CTAN(nn.Module):
         self.gamma=0.1 # 감쇠계수
         self.epsilon=0.1 # 상태 변화량의 반영 크기
 
+        # 정규화
+        self.layer_norm=nn.LayerNorm(node_dim)
+
         # decoder
         self.decoder=MLP(
             input_dim=2*node_dim,
@@ -144,6 +147,9 @@ class CTAN(nn.Module):
 
             # state update
             h=h+self.epsilon*torch.tanh(self_ft+neighbor_aggr+self.bias) # [n_node,node_dim]
+
+        # 정규화
+        h=self.layer_norm(h)
 
         ### 4. return final state
         sorted_node,original_rows=node.sort()

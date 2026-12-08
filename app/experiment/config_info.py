@@ -55,8 +55,8 @@ DyGFormer
 - common_dim: 50
 
 CTAN
-- gamma
-- epsilon
+- gamma: 0.1
+- epsilon: 0.1
 
 TPNet
 - walk_len: 3
@@ -68,7 +68,7 @@ TPNet
 ReaCH-TGN
 - mem_dim: 172 (=node_dim)
 - msg_dim: 100
-- msg_fn: concat
+- msg_fn: mlp
 - aggr_fn: last
 - memory_updater: GRU
 
