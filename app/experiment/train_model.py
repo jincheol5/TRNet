@@ -120,7 +120,7 @@ def main(**kwargs):
                 key:value
                 for key,value in train_config.items()
                 if key!="train_candidates"
-            } # train_candidates는 기록에서 제거.
+            } # train_candidates는 log 기록에서 제거.
             mlflow.log_params(dataset_config|model_config|logged_train_config)
 
             ### train model
