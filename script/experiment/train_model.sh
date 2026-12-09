@@ -1,5 +1,4 @@
 #!/bin/bash
-set -e
 
 MODELS=("TGAT" "TGN" "CAW-N" "GraphMixer" "DyGFormer" "CTAN" "TPNet" "ReaCH-TGN")
 DATASETS=("CollegeMsg" "soc-sign-bitcoinalpha" "soc-sign-bitcoinotc")
