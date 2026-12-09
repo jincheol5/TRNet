@@ -50,7 +50,7 @@ def main(**kwargs):
     val_sample_loader=DataUtils.load_sample_loader(
         dataset_name=dataset_name,
         purpose="val",
-        seed=seed,
+        seed=1,
         batch_size=batch_size
     )
 
