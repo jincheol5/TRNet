@@ -32,6 +32,7 @@ class MLFlowManager:
                 name=experiment_name,
                 artifact_location=ARTIFACT_PATH
             )
+            print(f"new experiment {experiment_name} is created!")
         else:
             self.experiment_id=experiment.experiment_id
         mlflow.set_experiment(experiment_id=self.experiment_id) # 전역 experiment 활성화
@@ -87,6 +88,7 @@ class MLFlowManager:
             self.client.log_param(self.run_id,"dataset_name",dataset_name)
             self.client.log_param(self.run_id,"seed",seed)
             self.client.log_param(self.run_id,"lr",lr)
+            print(f"new run {run_name} is created!")
         else:
             run=runs[0]
             self.run_id=run.info.run_id
