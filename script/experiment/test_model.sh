@@ -2,7 +2,7 @@
 
 # MODELS=("TGAT" "TGN" "CAW-N" "GraphMixer" "DyGFormer" "CTAN" "TPNet" "ReaCH-TGN")
 MODELS=("TGN" "CTAN" "ReaCH-TGN")
-DATASETS=("CollegeMsg" "soc-sign-bitcoinalpha" "soc-sign-bitcoinotc")
+DATASETS=("CollegeMsg" "email-Eu-core-temporal" "soc-sign-bitcoinalpha" "soc-sign-bitcoinotc")
 SEEDS=(1 2 3)
 LRS=(0.0001 0.0005)
 
