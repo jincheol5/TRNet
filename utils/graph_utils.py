@@ -1,97 +1,86 @@
-import pandas as pd
 import numpy as np
 import torch
-from typing import Any,Literal
+from typing import Any
 from tqdm import tqdm
 from torch.utils.data import DataLoader
 
 class GraphAlgorithm:
     @staticmethod
-    def compute_TR_using_Time_Centric(
+    def compute_shortest_hop_TP(
             eventstream:list[tuple],
             n_node:int,
-            gamma_table:dict[int,dict[int,dict[str,Any]]]|None=None,
-        )->dict[int,dict[int,dict[str,Any]]]:
+            gamma_table:np.ndarray|None=None,
+            backup_state:dict|None=None,
+        )->tuple[np.ndarray,dict]:
         """
-        Compute All Pairs Temporal Reachability using Time-Centric Algorithm
-        - shortest-hop path 중 가장 빨리 도착하는 path
-        - Strictly increasing temporal path
-        """
-        INF=float("inf")
-        NEG_INF=float("-inf")
+        Shortest Hop Temporal Path.
 
-        ### Gamma Table
+        < Gamma Table >
+        gamma_table: [N+1,N+1,4], 마지막 차원=(TR,hop,first_t,last_t)
+        gamma_table[src,dst]=[TR,hop,first_t,last_t] 는 노드 src에서 노드 dst 까지의 최단 Temporal Path 정보를 의미
+
+        < Backup State >
+        동일 timestamp에서 노드의 경로 정보가 갱신되기 이전 상태를 백업하는 자료구조
+        저장 규칙:
+        - Timestamp가 변경되면 모든 백업을 삭제합니다.
+        - 동일 timestamp에서는 각 Destination 노드의 상태를 최초 한 번만 백업합니다.
+
+        backup_state:{
+            "last_t": None,
+            "prev_state": {}
+        }
+        last_t: 현재 처리 중인 이벤트의 timestamp
+        previous: 현재 timestamp에서 갱신되기 이전의 노드별 경로 정보
+
+        """
+        INF=np.iinfo(np.int64).max
+
+        ### Initialize Gamma Table
         if gamma_table is None:
-            gamma_table={
-                source:{
-                    node:{
-                        "r": 1 if node==source else 0,
-                        "hop": 0 if node==source else INF,
-                        "first_t": 0.0 if node==source else INF,
-                        "last_t": 0.0 if node==source else INF,
-                        "entries":( 
-                            [(0,NEG_INF,0.0)] # (hop,arrival_t,first_t)
-                            if node==source
-                            else []
-                        )
-                    }
-                    for node in range(1,n_node+1) 
-                }
-                for source in range(1,n_node+1)
-            }
+            gamma_table=np.zeros((n_node+1,n_node+1,4),dtype=np.int64)
+            gamma_table[:,:,1:]=INF
+
+            # Self Reachability
+            idx=np.arange(1,n_node+1)
+            gamma_table[idx,idx]=[1,0,-1,-1]
+
+        ### Initialize Path State
+        if backup_state is None:
+            backup_state={}
+
+        backup_state.setdefault("last_t",None)
+        backup_state.setdefault("prev_state",{})
+        prev_state=backup_state["prev_state"]
 
         ### Compute Temporal Reachability
         for src,dst,t in eventstream:
-            for source in range(1,n_node+1):
-                src_entries=gamma_table[source][src]["entries"]
-                if not src_entries:
-                    continue
-                new_entries=[]
-                for hop,arrival_t,first_t in src_entries:
-                    # strictly increasing
-                    if t<=arrival_t:
-                        continue
-                    new_hop=hop+1
-                    new_first_t=(t if hop==0 else first_t)
-                    new_entries.append((new_hop,t,new_first_t))
 
-                for new_hop,new_arrival_t,new_first_t in new_entries:
-                    dst_entries=gamma_table[source][dst]["entries"]
+            # Timestamp 변경 시 이전 상태 제거
+            if backup_state["last_t"]!=t:
+                prev_state.clear()
+                backup_state["last_t"]=t
 
-                    # 기존 entry가 새 entry를 dominate하면 추가 X
-                    if any(
-                        old_hop<=new_hop
-                        and old_arrival_t<=new_arrival_t
-                        for old_hop,old_arrival_t,_ in dst_entries
-                    ):
-                        continue
+            # dst의 갱신 이전 상태 저장 
+            if dst not in prev_state: # 동일 timestamp에서 같은 dst들이 등장하는 경우 최초의 갱신 상태만 유지
+                prev_state[dst]=gamma_table[1:,dst].copy()
 
-                    # 새 entry가 dominate하는 기존 entry 제거
-                    gamma_table[source][dst]["entries"]=[
-                        entry
-                        for entry in dst_entries
-                        if not (
-                            new_hop<=entry[0]
-                            and new_arrival_t<=entry[1]
-                        )
-                    ]
-                    gamma_table[source][dst]["entries"].append((new_hop,new_arrival_t,new_first_t))
+            # src와 dst의 경로 정보
+            src_state=prev_state.get(src,gamma_table[1:,src])
+            dst_state=gamma_table[1:,dst]
 
-                    # minimum hop 결과 갱신
-                    if new_hop<gamma_table[source][dst]["hop"]:
-                        gamma_table[source][dst]["r"]=1
-                        gamma_table[source][dst]["hop"]=new_hop
-                        gamma_table[source][dst]["first_t"]=new_first_t
-                        gamma_table[source][dst]["last_t"]=new_arrival_t
+            # 유효한 경로 확인
+            valid=((src_state[:,0]==1)&((src_state[:,1]==0)|(src_state[:,3]<t)))
 
-                    # 같은 minimum hop이면 더 빠른 path 선택
-                    elif (
-                        new_hop==gamma_table[source][dst]["hop"]
-                        and new_arrival_t<gamma_table[source][dst]["last_t"]
-                    ):
-                        gamma_table[source][dst]["first_t"]=new_first_t
-                        gamma_table[source][dst]["last_t"]=new_arrival_t
-        return gamma_table
+            # 새로운 경로가 더 짧은 경우: src까지 도달한 기존 경로에 새로운 Edge를 하나 추가했을 때 dst까지의 기존 경로보다 짧은지를 확인
+            # default hop=INF 이기 떄문에 src_state[:, 1] + 1 < dst_state[:, 1] 대신 수학적으로 동일한 식 사용
+            update=valid&(src_state[:,1]<dst_state[:,1]-1) 
+
+            # 경로 갱신
+            dst_state[update,0]=1
+            dst_state[update,1]=src_state[update,1]+1
+            dst_state[update,2]=np.where(src_state[update,1]==0,t,src_state[update,2])
+            dst_state[update,3]=t
+        return gamma_table,backup_state
 
 class GraphUtils:
     @staticmethod
@@ -104,74 +93,61 @@ class GraphUtils:
         Convert a batch to directed events, preserving input order.
         """
         eventstream=[]
-        for source,destination,timestamp in zip(
-                src.tolist(),dst.tolist(),event_t.tolist()
-            ):
-                source=int(source)
-                destination=int(destination)
-                timestamp=int(timestamp)
-                eventstream.append((source,destination,timestamp))
+        for source,destination,timestamp in zip(src.tolist(),dst.tolist(),event_t.tolist()):
+            source=int(source)
+            destination=int(destination)
+            timestamp=int(timestamp)
+            eventstream.append((source,destination,timestamp))
         return eventstream
 
     @staticmethod
-    def get_TR_result_using_Time_Centric(
+    def get_TR_result(
             n_node:int,
             graph_loader:DataLoader,
-            gamma_table:dict[int,dict[int,dict[str,Any]]]|None=None,
+            gamma_table:np.ndarray|None=None,
+            backup_state:dict|None=None
         )->dict[str,Any]:
         """
         Input:
             n_node
             graph_loader
-            gamma_table: 이전 계산 상태. 전달한 테이블은 제자리에서 갱신됨.
-                동일한 노드 ID와 시간 기준을 사용하고, 이전 입력에 이어 시간순으로 전달해야 함.
+            gamma_table
+            backup_state
         Return:
             TR_result: dict
                 label: [batch_seq_len,N+1,N+1], boolean tensor
                 hop: [batch_seq_len,N+1,N+1], int16 tensor
                 first_t: [batch_seq_len,N+1,N+1], int32 tensor
                 last_t: [batch_seq_len,N+1,N+1], int32 tensor
-            gamma_table: 다음 호출에 전달할 최종 계산 상태 (빈 입력이면 입력 상태 유지)
+            gamma_table
+            backup_state 
         """
-        TR_label=torch.zeros(
-            (len(graph_loader),n_node+1,n_node+1),
-            dtype=torch.bool
-        )
-        TR_hop=torch.zeros(
-            (len(graph_loader),n_node+1,n_node+1),
-            dtype=torch.int16
-        )
-        TR_first_t=torch.zeros(
-            (len(graph_loader),n_node+1,n_node+1),
-            dtype=torch.long
-        )
-        TR_last_t=torch.zeros(
-            (len(graph_loader),n_node+1,n_node+1),
-            dtype=torch.long
-        )
+        shape=(len(graph_loader),n_node+1,n_node+1)
+        TR_label=np.zeros(shape,dtype=np.bool_)
+        TR_hop=np.zeros(shape,dtype=np.int16)
+        TR_first_t=np.zeros(shape,dtype=np.int64)
+        TR_last_t=np.zeros(shape,dtype=np.int64)
         for seq_idx,(src,dst,event_t,_) in enumerate(tqdm(graph_loader,desc="Compute TR result tensor...")):
             eventstream=GraphUtils.convert_batch_to_eventstream(src=src,dst=dst,event_t=event_t)
-            gamma_table=GraphAlgorithm.compute_TR_using_Time_Centric(
+            gamma_table,backup_state=GraphAlgorithm.compute_shortest_hop_TP(
                 eventstream=eventstream,
                 n_node=n_node,
-                gamma_table=gamma_table
+                gamma_table=gamma_table,
+                backup_state=backup_state
             )
-            for src in range(1,n_node+1):
-                for dst in range(1,n_node+1):
-                    info=gamma_table[src][dst]
-                    if not info["r"]:
-                        continue
-                    TR_label[seq_idx,src,dst]=True
-                    TR_hop[seq_idx,src,dst]=int(info["hop"])
-                    TR_first_t[seq_idx,src,dst]=int(info["first_t"])
-                    TR_last_t[seq_idx,src,dst]=int(info["last_t"])
-        TR_result={
-            "label":TR_label,
-            "hop":TR_hop,
-            "first_t":TR_first_t,
-            "last_t":TR_last_t
-        }
+            reachable=gamma_table[...,0]==1
+            TR_label[seq_idx]=reachable
+            TR_hop[seq_idx][reachable]=gamma_table[...,1][reachable]
+            TR_first_t[seq_idx][reachable]=gamma_table[...,2][reachable]
+            TR_last_t[seq_idx][reachable]=gamma_table[...,3][reachable]
+
         return {
-            "TR_result":TR_result,
-            "gamma_table":gamma_table
+            "TR_result":{
+                "label":torch.from_numpy(TR_label),
+                "hop":torch.from_numpy(TR_hop),
+                "first_t":torch.from_numpy(TR_first_t),
+                "last_t":torch.from_numpy(TR_last_t),
+            },
+            "gamma_table":gamma_table,
+            "backup_state":backup_state
         }

@@ -16,16 +16,19 @@ def main(**kwargs):
 
     ### compute and save TR_result
     gamma_table=None
+    backup_state=None
     for purpose,graph_df in zip(["train","val","test"],[train_df,val_df,test_df]):
         graph_dataset=TemporalGraphDataset(graph_df=graph_df)
         graph_loader=DataLoader(dataset=graph_dataset,batch_size=batch_size,shuffle=False)
-        result=GraphUtils.get_TR_result_using_Time_Centric(
+        result=GraphUtils.get_TR_result(
             n_node=n_node,
             graph_loader=graph_loader,
             gamma_table=gamma_table,
+            backup_state=backup_state
         )
         TR_result=result["TR_result"]
         gamma_table=result["gamma_table"]
+        backup_state=result["backup_state"]
         DataUtils.save_TR_result_to_pt(
             TR_result=TR_result,
             dataset_name=dataset_name,
