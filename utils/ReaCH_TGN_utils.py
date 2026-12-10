@@ -6,7 +6,7 @@ class ReaCH_TGN_Utils:
     def augment_event_t(
             event_t:torch.Tensor,
             gaussian_noise_std:float=1.0,
-            uniform_jitter:float=0.1
+            uniform_jitter:float=0.0001
         )->torch.Tensor:
         """
         Temporal Augmentation
@@ -14,7 +14,7 @@ class ReaCH_TGN_Utils:
 
         Input:
             gaussian_noise_std: Gaussian noise의 표준편차
-            uniform_jitter: Uniform jitter 범위 (day), 예: 0.1 = 약 2.4시간
+            uniform_jitter: Uniform jitter 범위, 예: 0.0001 = 약 ±9초
         Return:
             augmented_event_t: [B,]
         """
@@ -100,7 +100,7 @@ class ReaCH_TGN_Utils:
     def compute_hop_based_penalty(
             pair_hop:torch.Tensor,
             max_hop:int,
-            penalty_exponent:float=1.0
+            penalty_exponent:float=0.5
         )->torch.Tensor:
         """
         Hop-Based Penalty
@@ -123,7 +123,7 @@ class ReaCH_TGN_Utils:
     def compute_time_gap_penalty(
             pair_first_t:torch.Tensor,
             query_time:float,
-            decay_coefficient:float=0.01/86400.0
+            decay_coefficient:float=0.01/86400.0 # 하루(86400.0)당 감쇠율 0.01을 초 단위로 환산한 값
         )->torch.Tensor:
         """
         Time-Gap Penalty
