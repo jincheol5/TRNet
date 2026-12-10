@@ -99,7 +99,7 @@ class ReaCH_TGN_Utils:
     @staticmethod
     def compute_hop_based_penalty(
             pair_hop:torch.Tensor,
-            max_hop:int,
+            max_hop:int=5,
             penalty_exponent:float=0.5
         )->torch.Tensor:
         """
@@ -109,6 +109,8 @@ class ReaCH_TGN_Utils:
         
         w_hop = (max_hop-pair_hop+1)^penalty_exponent
 
+        논문의 max_hop=5를 따르며, 5보다 큰 경우는 5와 같은 가중치로 처리.
+
         Input:
             pair_hop: [N_pos,] long tensor
             max_hop: 최대 hop, n_node-1
@@ -116,7 +118,8 @@ class ReaCH_TGN_Utils:
         Return:
             weight: [N_pos,] float tensor
         """
-        weight=(max_hop-pair_hop+1).float().pow(penalty_exponent)
+        effective_hop=pair_hop.clamp(max=max_hop)
+        weight=(max_hop-effective_hop+1).float().pow(penalty_exponent)
         return weight 
 
     @staticmethod

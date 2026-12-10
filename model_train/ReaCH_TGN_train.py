@@ -190,7 +190,7 @@ class ReaCH_TGN_Trainer:
                 pos_pair_hop=batch_TR_hop[pos_src,pos_dst]
                 weight_hop=ReaCH_TGN_Utils.compute_hop_based_penalty(
                     pair_hop=pos_pair_hop,
-                    max_hop=5 # 논문 설정 따름.
+                    max_hop=5
                 )
 
                 ### Time-Gap Penalty
