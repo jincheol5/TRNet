@@ -61,7 +61,7 @@ if __name__=="__main__":
     """
     parser=argparse.ArgumentParser()
     parser.add_argument("--app_num",type=int,default=1)
-    parser.add_argument("--experiment_name",type=str,default=f"TR-NE")
+    parser.add_argument("--experiment_name",type=str,default=f"TRNet")
     parser.add_argument("--model_name",type=str,choices=list(MODEL_REGISTRY),default=f"TGAT")
     parser.add_argument("--dataset_name",type=str,choices=list(DATASET_REGISTRY),default=f"CollegeMsg")
     parser.add_argument("--seed",type=int,choices=[1,2,3],default=1)
