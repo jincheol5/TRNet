@@ -1,8 +1,5 @@
 import argparse
-import mlflow
-from torch.utils.data import DataLoader
-from model import *
-from model_train import *
+import pandas as pd
 from utils import *
 from .config_info import *
 
@@ -54,6 +51,58 @@ def main(**kwargs):
             else:
                 run_id=run_ids[0]
                 mlflow_manager.delete_run(run_id=run_id)
+
+        case 3:
+            """
+            check experiment result
+            """
+            models=[
+                "TGAT","TGN","CAW-N","GraphMixer",
+                "DyGFormer","CTAN","TPNet","ReaCH-TGN"
+            ]
+            datasets=[
+                "CollegeMsg",
+                "email-Eu-core-temporal",
+                "soc-sign-bitcoinalpha",
+                "soc-sign-bitcoinotc"
+            ]
+            seeds=[1,2,3]
+            lrs=[0.0001,0.0005]
+
+            ### set result_df
+            experiment_name=kwargs["experiment_name"] 
+            mlflow_manager=MLFlowManager()
+            mlflow_manager.set_experiment(experiment_name=experiment_name)
+            results=[]
+            for model in models:
+                for dataset in datasets:
+                    for seed in seeds:
+                        for lr in lrs:
+                            run_ids=mlflow_manager.search_run_ids(
+                                model_name=model,
+                                dataset_name=dataset,
+                                seed=seed,
+                                lr=lr
+                            )
+                            run_id=run_ids[0]
+                            run=mlflow_manager.get_run(run_id=run_id)
+                            metrics=run.data.metrics
+                            results.append(
+                                {
+                                    "Model":model,
+                                    "Dataset":dataset,
+                                    "Seed":seed,
+                                    "LR":lr,
+                                    "ACC":metrics["test_acc"],
+                                    "AP":metrics["test_ap"],
+                                    "AUC":metrics["test_auc"]
+                                }
+                            )
+            result_df=pd.DataFrame(results)
+
+            ### print result
+            result_df=result_df.groupby(["Model","Dataset"])[["ACC","AP","AUC"]].agg(["mean","std"])
+            print(result_df)
 
 if __name__=="__main__":
     """

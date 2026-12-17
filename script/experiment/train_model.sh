@@ -1,9 +1,7 @@
 #!/bin/bash
 
-# MODELS=("TGAT" "TGN" "CAW-N" "GraphMixer" "DyGFormer" "CTAN" "TPNet" "ReaCH-TGN")
-MODELS=("ReaCH-TGN")
-# DATASETS=("CollegeMsg" "email-Eu-core-temporal" "soc-sign-bitcoinalpha" "soc-sign-bitcoinotc")
-DATASETS=("email-Eu-core-temporal" "soc-sign-bitcoinalpha" "soc-sign-bitcoinotc")
+MODELS=("TGAT" "TGN" "CAW-N" "GraphMixer" "DyGFormer" "CTAN" "TPNet" "ReaCH-TGN")
+DATASETS=("CollegeMsg" "email-Eu-core-temporal" "soc-sign-bitcoinalpha" "soc-sign-bitcoinotc")
 SEEDS=(1 2 3)
 LRS=(0.0001 0.0005)
 

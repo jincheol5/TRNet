@@ -119,6 +119,13 @@ class MLFlowManager:
             return None
         return [run.info.run_id for run in runs]
 
+    def get_run(self,run_id:int):
+        try:
+            run=self.client.get_run(run_id=run_id)
+        except MlflowException as e:
+            print(e)
+        return run
+
     def terminate_run(self,status:str|None=None):
         # 현재 활성화된 Run 종료
         try:
