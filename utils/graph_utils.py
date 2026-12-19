@@ -90,7 +90,7 @@ class GraphUtils:
             event_t:torch.Tensor
         )->list[tuple[int,int,int]]:
         """
-        Convert a batch to directed events, preserving input order.
+        Convert a batch to undirected events, preserving input order.
         """
         eventstream=[]
         for source,destination,timestamp in zip(src.tolist(),dst.tolist(),event_t.tolist()):
@@ -98,6 +98,7 @@ class GraphUtils:
             destination=int(destination)
             timestamp=int(timestamp)
             eventstream.append((source,destination,timestamp))
+            eventstream.append((destination,source,timestamp))
         return eventstream
 
     @staticmethod

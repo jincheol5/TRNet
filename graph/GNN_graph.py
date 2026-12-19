@@ -5,7 +5,7 @@ from .temporal_graph import TemporalGraph
 
 class GNN_Graph(TemporalGraph):
     """
-    Directed Temporal Graph
+    Undirected Temporal Graph
     """
     def __init__(self,graph_df:pd.DataFrame):
         super().__init__(graph_df=graph_df)

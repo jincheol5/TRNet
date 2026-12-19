@@ -63,11 +63,10 @@ class DataUtils:
             .astype(np.int64)
         )
 
-        ### 3. Remove self-loops and duplicate (u,i,t) events, then sort by timestamp
+        ### 3. Remove self-loops and sort by timestamp
         graph_df=graph_df[graph_df["u"]!=graph_df["i"]]
         graph_df=(
-            graph_df.drop_duplicates(subset=["u","i","t"],keep="first")
-            .sort_values(by="t",kind="stable")
+            graph_df.sort_values(by="t",kind="stable")
             .reset_index(drop=True)
         )
 

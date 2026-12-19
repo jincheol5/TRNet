@@ -64,29 +64,29 @@ class NRM(nn.Module):
         ).to(self.random_ft.dtype).unsqueeze(-1)
 
         ### Directed Random Feature Propagation
-        # src -> dst 로만 random_ft 전파 
-        for hop in range(self.walk_len,0,-1):
-            dst_messages=(self.random_ft[hop-1][src]*time_decay_weight) # [B,R]
-            self.random_ft[hop].scatter_add_(
-                dim=0,
-                index=dst[:,None].expand(-1,self.random_ft_dim),
-                src=dst_messages
-            )
-
-        # ### Undirected Random Feature Propagation
+        # # src -> dst 로만 random_ft 전파 
         # for hop in range(self.walk_len,0,-1):
-        #     src_messages=(self.random_ft[hop-1][dst]*time_decay_weight) # [B,R]
         #     dst_messages=(self.random_ft[hop-1][src]*time_decay_weight) # [B,R]
-        #     self.random_ft[hop].scatter_add_(
-        #         dim=0,
-        #         index=src[:,None].expand(-1,self.random_ft_dim),
-        #         src=src_messages
-        #     )
         #     self.random_ft[hop].scatter_add_(
         #         dim=0,
         #         index=dst[:,None].expand(-1,self.random_ft_dim),
         #         src=dst_messages
         #     )
+
+        ### Undirected Random Feature Propagation
+        for hop in range(self.walk_len,0,-1):
+            src_messages=(self.random_ft[hop-1][dst]*time_decay_weight) # [B,R]
+            dst_messages=(self.random_ft[hop-1][src]*time_decay_weight) # [B,R]
+            self.random_ft[hop].scatter_add_(
+                dim=0,
+                index=src[:,None].expand(-1,self.random_ft_dim),
+                src=src_messages
+            )
+            self.random_ft[hop].scatter_add_(
+                dim=0,
+                index=dst[:,None].expand(-1,self.random_ft_dim),
+                src=dst_messages
+            )
 
         ### Padding Node
         self.random_ft[:,0,:].zero_()

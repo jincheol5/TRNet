@@ -32,5 +32,10 @@ class TemporalGraph:
             self.in_adj_edge[dst].append(edge_id)
             self.in_adj_t[dst].append(t)
 
+            # 양방향 저장
+            self.in_adj[src].append(dst)
+            self.in_adj_edge[src].append(edge_id)
+            self.in_adj_t[src].append(t)
+
 
 
